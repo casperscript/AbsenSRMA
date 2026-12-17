@@ -193,11 +193,11 @@ function perbarui() {
   } else if (j === 'Pulang') {
     hf.textContent = '(dari aplikasi kamera GPS)';
     hk.textContent = '(opsional)';
-    ket.placeholder = 'Opsional. Contoh: pulang lebih awal atas izin atasan';
+    ket.placeholder = 'Contoh: pulang lebih awal atas izin atasan';
   } else {
     hf.textContent = '(dari aplikasi kamera GPS)';
     hk.textContent = '(opsional)';
-    ket.placeholder = 'Opsional. Contoh: terlambat sampai kantor karena macet';
+    ket.placeholder = 'Contoh: terlambat sampai kantor karena macet';
   }
 }
 document.querySelectorAll('input[name=jenis]').forEach(r => r.onchange = perbarui);
