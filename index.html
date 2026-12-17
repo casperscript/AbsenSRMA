@@ -8,7 +8,8 @@
 <style>
   :root{
     --ink:#12263a; --muted:#5d6f80; --line:#d5dee7; --bg:#e9eff4; --card:#ffffff;
-    --brand:#0e7c86; --out:#c2571a; --err:#b3261e; --ok:#1c7c4a;
+    --brand:#0e7c86; --out:#c2571a; --izin:#7a4fa3; --tugas:#2b5fb4;
+    --err:#b3261e; --ok:#1c7c4a;
     --accent:var(--brand);
   }
   *{box-sizing:border-box}
@@ -38,10 +39,11 @@
     outline:3px solid rgba(14,124,134,.35);border-color:var(--accent)}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 
-  .seg{display:grid;grid-template-columns:1fr 1fr;background:#e4ebf1;border-radius:14px;padding:4px;position:relative}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e4ebf1;border-radius:14px;padding:4px}
   .seg input{position:absolute;opacity:0;pointer-events:none}
   .seg label{margin:0;text-align:center;padding:11px 6px;border-radius:10px;cursor:pointer;
-    font-weight:600;color:var(--muted);transition:background .2s,color .2s}
+    font-weight:600;font-size:14px;color:var(--muted);transition:background .2s,color .2s;
+    display:flex;align-items:center;justify-content:center;min-height:48px;line-height:1.25}
   .seg input:checked+label{background:var(--accent);color:#fff}
   .seg input:focus-visible+label{outline:3px solid rgba(14,124,134,.35)}
 
@@ -57,7 +59,7 @@
   #foto{position:absolute;width:1px;height:1px;opacity:0}
 
   .now{background:none;border:0;color:var(--accent);font:inherit;font-size:13px;font-weight:600;
-    padding:0;cursor:pointer;margin-top:6px;width:auto}
+    padding:0;cursor:pointer;margin-top:8px;width:auto;text-align:left}
   .btn{width:100%;padding:15px;border:0;border-radius:14px;background:var(--accent);color:#fff;
     font:inherit;font-size:17px;font-weight:700;cursor:pointer;transition:background .2s,transform .1s}
   .btn:active{transform:scale(.98)}
@@ -98,6 +100,10 @@
           <label for="j1">Berangkat</label>
           <input type="radio" name="jenis" id="j2" value="Pulang">
           <label for="j2">Pulang</label>
+          <input type="radio" name="jenis" id="j3" value="Izin">
+          <label for="j3">Izin / Tidak berangkat</label>
+          <input type="radio" name="jenis" id="j4" value="Tugas Dinas">
+          <label for="j4">Tugas kedinasan lain</label>
         </div>
       </div>
 
@@ -110,18 +116,20 @@
       </div>
 
       <div class="field">
-        <span class="lbl">Foto <span class="hint">(dari aplikasi kamera GPS)</span></span>
+        <span class="lbl">Foto <span class="hint" id="hintFoto">(dari aplikasi kamera GPS)</span></span>
         <label class="drop" id="drop" for="foto" tabindex="0">
-          <span class="txt"><b>Pilih atau ambil foto</b>Pastikan waktu dan lokasi terlihat di foto</span>
+          <span class="txt"><b>Pilih foto dari galeri</b>Pastikan waktu dan lokasi terlihat di foto</span>
           <img id="prev" alt="Pratinjau foto">
           <span class="change">Ganti foto</span>
         </label>
         <input type="file" id="foto" accept="image/*">
+        <button type="button" class="now" id="btnCam">📷 Atau ambil foto langsung (otomatis diberi tanggal, jam, dan lokasi)</button>
+        <input type="file" id="fotoCam" accept="image/*" capture="environment" hidden>
       </div>
 
       <div class="field">
-        <label for="ket">Keterangan <span class="hint">(opsional)</span></label>
-        <textarea id="ket" placeholder="Contoh: Tukar shift, Tugas diluar hari kerja"></textarea>
+        <label for="ket">Keterangan <span class="hint" id="hintKet">(opsional)</span></label>
+        <textarea id="ket" placeholder="Contoh: sinyal bermasalah"></textarea>
       </div>
 
       <button class="btn" id="btn" type="button">Kirim absen</button>
@@ -149,6 +157,8 @@ const p2 = n => String(n).padStart(2, '0');
 const tglLokal = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
 const jamLokal = d => p2(d.getHours()) + ':' + p2(d.getMinutes());
 
+let fotoB64 = null, lokasi = null, dariKamera = false;
+
 function isiSekarang() {
   const d = new Date();
   $('tanggal').value = tglLokal(d);
@@ -164,10 +174,30 @@ function tick() {
 tick(); setInterval(tick, 1000); isiSekarang();
 $('btnNow').onclick = isiSekarang;
 
-document.querySelectorAll('input[name=jenis]').forEach(r => r.onchange = () => {
-  document.documentElement.style.setProperty('--accent',
-    r.value === 'Pulang' ? 'var(--out)' : 'var(--brand)');
-});
+// Warna dan petunjuk menyesuaikan jenis absen
+const WARNA = { 'Berangkat': 'var(--brand)', 'Pulang': 'var(--out)', 'Izin': 'var(--izin)', 'Tugas Dinas': 'var(--tugas)' };
+const jenisDipilih = () => document.querySelector('input[name=jenis]:checked').value;
+
+function perbarui() {
+  const j = jenisDipilih();
+  document.documentElement.style.setProperty('--accent', WARNA[j]);
+  const hf = $('hintFoto'), hk = $('hintKet'), ket = $('ket');
+  if (j === 'Izin') {
+    hf.textContent = '(opsional, misalnya surat izin atau bukti lain)';
+    hk.textContent = '(wajib diisi)';
+    ket.placeholder = 'Tuliskan alasan tidak berangkat, misalnya sakit atau keperluan keluarga';
+  } else if (j === 'Tugas Dinas') {
+    hf.textContent = '(foto lokasi tugas, waktu dan lokasi harus terlihat)';
+    hk.textContent = '(wajib diisi)';
+    ket.placeholder = 'Tuliskan tugas atau kegiatan dinas dan tempatnya';
+  } else {
+    hf.textContent = '(dari aplikasi kamera GPS)';
+    hk.textContent = '(opsional)';
+    ket.placeholder = 'Contoh: sinyal bermasalah';
+  }
+}
+document.querySelectorAll('input[name=jenis]').forEach(r => r.onchange = perbarui);
+perbarui();
 
 // Daftar nama dari spreadsheet
 fetch(API)
@@ -178,45 +208,87 @@ fetch(API)
   })
   .catch(() => { $('nama').innerHTML = '<option value="">Gagal memuat nama. Muat ulang halaman.</option>'; });
 
-// Pratinjau foto
-$('foto').onchange = e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  $('prev').src = URL.createObjectURL(f);
-  $('drop').classList.add('has');
-};
-$('drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('foto').click(); } };
+function pesan(t, kls) { const m = $('pesan'); m.textContent = t; m.className = 'msg ' + (kls || ''); }
+function resetTombol() { $('btn').disabled = false; $('btn').textContent = 'Kirim absen'; }
 
-function kompres(file) {
+function ambilLokasi() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(
+      p => res({ lat: p.coords.latitude.toFixed(6), lon: p.coords.longitude.toFixed(6) }),
+      () => res(null),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  });
+}
+
+function kompres(file, teks) {
   return new Promise((res, rej) => {
     const img = new Image();
     img.onload = () => {
       const s = Math.min(1, 1280 / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      res(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      if (teks) {
+        const fs = Math.max(14, Math.round(c.width / 40));
+        const h = fs * 2;
+        g.fillStyle = 'rgba(0,0,0,0.55)';
+        g.fillRect(0, c.height - h, c.width, h);
+        g.fillStyle = '#fff';
+        g.font = '600 ' + fs + 'px sans-serif';
+        g.textBaseline = 'middle';
+        g.fillText(teks, fs * 0.6, c.height - h / 2);
+      }
+      res(c.toDataURL('image/jpeg', 0.8));
     };
     img.onerror = () => rej(new Error('Foto tidak bisa dibaca.'));
     img.src = URL.createObjectURL(file);
   });
 }
 
-function pesan(t, kls) { const m = $('pesan'); m.textContent = t; m.className = 'msg ' + (kls || ''); }
-function resetTombol() { $('btn').disabled = false; $('btn').textContent = 'Kirim absen'; }
+async function proses(f, kamera) {
+  if (!f) return;
+  dariKamera = kamera; lokasi = null; fotoB64 = null;
+  pesan('Memproses foto...', 'load');
+  try {
+    let teks = null;
+    if (kamera) {
+      lokasi = await ambilLokasi();
+      const d = new Date();
+      teks = tglLokal(d).split('-').reverse().join('/') + ' ' + jamLokal(d) + ':' + p2(d.getSeconds()) +
+        (lokasi ? '  |  ' + lokasi.lat + ', ' + lokasi.lon : '  |  Lokasi tidak tersedia');
+    }
+    const url = await kompres(f, teks);
+    fotoB64 = url.split(',')[1];
+    $('prev').src = url;
+    $('drop').classList.add('has');
+    pesan('');
+  } catch (e) { pesan(e.message, 'err'); }
+}
+
+$('foto').onchange = e => proses(e.target.files[0], false);
+$('fotoCam').onchange = e => proses(e.target.files[0], true);
+$('btnCam').onclick = () => $('fotoCam').click();
+$('drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('foto').click(); } };
 
 $('btn').onclick = async () => {
-  const jenis = document.querySelector('input[name=jenis]:checked').value;
+  const jenis = jenisDipilih();
   if (!$('nama').value) return pesan('Pilih nama Anda terlebih dahulu.', 'err');
   if (!$('tanggal').value || !$('jam').value) return pesan('Isi tanggal dan jam.', 'err');
-  if (!$('foto').files[0]) return pesan('Pilih foto terlebih dahulu.', 'err');
+  if (jenis !== 'Izin' && !fotoB64) return pesan('Pilih atau ambil foto terlebih dahulu.', 'err');
+  if ((jenis === 'Izin' || jenis === 'Tugas Dinas') && !$('ket').value.trim())
+    return pesan('Isi keterangan terlebih dahulu.', 'err');
 
-  $('btn').disabled = true; $('btn').textContent = 'Mengunggah...';
-  pesan('Mohon tunggu, foto sedang diunggah.', 'load');
+  $('btn').disabled = true; $('btn').textContent = 'Mengirim...';
+  pesan('Mohon tunggu, data sedang dikirim.', 'load');
   try {
     const data = {
       nama: $('nama').value, jenis: jenis, tanggal: $('tanggal').value,
-      jam: $('jam').value, ket: $('ket').value, foto: await kompres($('foto').files[0])
+      jam: $('jam').value, ket: $('ket').value.trim(), foto: fotoB64 || '',
+      sumber: fotoB64 ? (dariKamera ? 'Kamera' : 'Galeri') : '',
+      lat: lokasi ? lokasi.lat : '', lon: lokasi ? lokasi.lon : ''
     };
     const r = await fetch(API, {
       method: 'POST',
@@ -235,8 +307,10 @@ $('btn').onclick = async () => {
 };
 
 $('again').onclick = () => {
-  $('foto').value = ''; $('ket').value = '';
+  fotoB64 = null; lokasi = null; dariKamera = false;
+  $('foto').value = ''; $('fotoCam').value = ''; $('ket').value = '';
   $('drop').classList.remove('has'); $('prev').removeAttribute('src');
+  document.getElementById('j1').checked = true; perbarui();
   resetTombol(); pesan(''); isiSekarang();
   $('done').style.display = 'none'; $('formArea').style.display = 'block';
 };
