@@ -190,10 +190,14 @@ function perbarui() {
     hf.textContent = '(foto lokasi tugas, waktu dan lokasi harus terlihat)';
     hk.textContent = '(wajib diisi)';
     ket.placeholder = 'Tuliskan tugas atau kegiatan dinas dan tempatnya';
+  } else if (j === 'Pulang') {
+    hf.textContent = '(dari aplikasi kamera GPS)';
+    hk.textContent = '(opsional)';
+    ket.placeholder = 'Opsional. Contoh: pulang lebih awal atas izin atasan';
   } else {
     hf.textContent = '(dari aplikasi kamera GPS)';
     hk.textContent = '(opsional)';
-    ket.placeholder = 'Contoh: sinyal bermasalah';
+    ket.placeholder = 'Opsional. Contoh: terlambat sampai kantor karena macet';
   }
 }
 document.querySelectorAll('input[name=jenis]').forEach(r => r.onchange = perbarui);
